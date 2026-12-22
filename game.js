@@ -122,7 +122,7 @@ for(let i=0;i<w*d;i++)studs.setMatrixAt(i,new T.Matrix4().makeTranslation(i%w-w/
 studs.receiveShadow=studs.castShadow=true;p.add(studs)}
 plate(stand,6,4,0x24334a,.36);plate(board,24,18,0x80cba4,.51)
 const $=id=>document.getElementById(id),ui=(id,v)=>$(id).hidden=!v,clamp=T.MathUtils.clamp
-function tone(freq){if(muted||!ctx)return;let o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=freq;g.gain.setValueAtTime(.1,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.22);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.23)}
+function tone(freq){if(muted||!ctx||ctx.state!=='running')return;let o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=freq;g.gain.setValueAtTime(.1,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.22);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.23)}
 // Closed, bevelled clamp with solid cuff and wrist pin
 function grip(a,h,color,sleeve=O){
 let x=h.position.x
@@ -297,14 +297,79 @@ records=[...records,score].sort((a,b)=>b-a).slice(0,4)
 try{localStorage.chase4=JSON.stringify(records)}catch{}
 $('ranks').innerHTML='本機排行榜'+records.map((v,i)=>'<div>第 '+(i+1)+' 名 <b>'+v+' 隻</b></div>').join('')
 tone(165)}}
-$('sound').onclick=()=>{$('sound').textContent=(muted=!muted)?'×':'♫';tone(660)}
+// Original toy-block chase music. A local PCM loop played as normal media,
+// so mobile Safari can unlock it through a tap without any external assets.
+function createMusic(){
+ const rate=22050,beat=60/126,bars=8,beats=bars*4,seconds=beats*beat
+ const pcm=new Float32Array(Math.round(seconds*rate))
+ const chords=[[60,64,67],[57,60,64],[65,69,72],[67,71,74],[60,64,67],[57,60,64],[65,69,72],[67,71,74]]
+ const melody=[[76,79,81,79,76,74,72,-1],[72,76,79,76,74,72,69,-1],[77,81,84,81,79,77,76,-1],[74,77,79,83,81,79,74,-1],[76,79,84,79,76,74,72,-1],[72,76,81,79,76,72,69,-1],[77,81,84,86,84,81,77,-1],[79,83,86,83,79,77,74,-1]]
+ function note(midi,at,len,amp,kind){
+  if(midi<0)return
+  const hz=440*Math.pow(2,(midi-69)/12),start=Math.round(at*beat*rate),count=Math.round(len*beat*rate),tau=2*Math.PI
+  for(let j=0;j<count;j++){
+   let t=j/rate,p=t*hz*tau,env=Math.min(1,j/(rate*.009))*Math.min(1,(count-j)/(rate*.06))*Math.exp(-t*(kind===0?6.8:kind===1?4.4:9))
+   let v=kind===0?Math.sin(p)+.31*Math.sin(p*2)+.09*Math.sin(p*3):kind===1?Math.sin(p)+.18*Math.sin(p*2):.7*Math.sin(p)+.17*Math.sin(p*3)
+   pcm[(start+j)%pcm.length]+=amp*env*v
+  }
+ }
+ for(let i=0;i<bars;i++){
+  let base=i*4,ch=chords[i]
+  for(let j=0;j<8;j++)note(melody[i][j],base+j*.5,.46,.078,0)
+  for(let j=0;j<4;j++)note(ch[j%2?2:0]-12,base+j,.81,.058,1)
+  for(let j=0;j<4;j++)for(let k=0;k<3;k++)note(ch[k],base+j+.5,.32,.012,2)
+ }
+ const data=new ArrayBuffer(44+pcm.length*2),dv=new DataView(data)
+ const str=(off,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(off+i,s.charCodeAt(i))}
+ str(0,'RIFF');dv.setUint32(4,data.byteLength-8,true);str(8,'WAVE');str(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,rate,true);dv.setUint32(28,rate*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);str(36,'data');dv.setUint32(40,pcm.length*2,true)
+ for(let i=0;i<pcm.length;i++)dv.setInt16(44+i*2,Math.round(clamp(pcm[i],-1,1)*32767),true)
+ const a=new Audio(URL.createObjectURL(new Blob([data],{type:'audio/wav'})))
+ a.loop=true;a.preload='auto';a.playsInline=true;a.setAttribute('playsinline','')
+ return a
+}
+let music,mediaAttempt=0
+function soundStatus(){
+ const button=$('sound'),playing=!!music&&!music.paused&&!muted
+ button.textContent=muted?'×':'♫'
+ button.setAttribute('aria-pressed',String(playing))
+ const label=muted?'開啟音樂與音效':playing?'關閉音樂與音效':'點擊開啟音樂與音效'
+ button.setAttribute('aria-label',label);button.title=label
+}
+function enableAudio(){
+ if(muted||document.hidden)return
+ // Call play and resume directly inside the gesture, before any await.
+ try{
+  music??=createMusic()
+  if(music.paused){
+   const attempt=++mediaAttempt
+   Promise.resolve(music.play()).then(()=>{if(attempt===mediaAttempt){if(muted||document.hidden)music.pause();soundStatus()}}).catch(()=>{if(attempt===mediaAttempt)soundStatus()})
+  }
+ }catch{}
+ try{
+  const AudioCtor=window.AudioContext||window.webkitAudioContext
+  if(AudioCtor){ctx??=new AudioCtor();if(ctx.state!=='running')Promise.resolve(ctx.resume()).catch(()=>{})}
+ }catch{}
+ soundStatus()
+}
+function silenceAudio(){
+ mediaAttempt++
+ if(music)music.pause()
+ try{if(ctx&&ctx.state==='running')Promise.resolve(ctx.suspend()).catch(()=>{})}catch{}
+ soundStatus()
+}
+
+soundStatus()
+$('sound').onclick=()=>{
+ if(!muted&&music&&!music.paused){muted=true;silenceAudio()}
+ else{muted=false;enableAudio();tone(660)}
+}
 $('pause').onclick=()=>menu('pause','暫停中')
-document.onvisibilitychange=()=>{if(document.hidden&&state==='play')$('pause').onclick()}
-$('go').onclick=()=>{if(state==='home')$('rules').showModal();else begin()}
+document.onvisibilitychange=()=>{if(document.hidden){if(state==='play')$('pause').onclick();silenceAudio()}else soundStatus()}
+$('go').onclick=()=>{enableAudio();if(state==='home')$('rules').showModal();else begin()}
 $('ready').onclick=()=>{$('rules').close();begin()}
 $('back').onclick=()=>$('rules').close()
 function begin(){
-try{ctx??=new AudioContext();ctx.resume();tone(550)}catch{}
+enableAudio();tone(550)
 if(state!=='pause')start()
 state='play';previous=performance.now();fit();ui('menu',false);ui('hud',true);ui('pause',true)}
 let ray=new T.Raycaster(),ground=new T.Plane(new T.Vector3(0,1,0),0),el=r.domElement
@@ -317,9 +382,9 @@ let d=Math.hypot((v.x+1)*innerWidth/2-e.clientX,(1-v.y)*innerHeight/2-e.clientY)
 if(d<nearest){nearest=d;follow=m}}
 ray.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},c);ray.ray.intersectPlane(ground,goal)
 goal.set(clamp(goal.x,-X,X),0,clamp(goal.z,-Z,Z))}
-el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);down=true;last=e.clientX;aim(e)}
+el.onpointerdown=e=>{enableAudio();el.setPointerCapture(e.pointerId);down=true;last=e.clientX;aim(e)}
 el.onpointermove=e=>{if(!down)return;if(state==='home')rot+=(e.clientX-last)*.013;else aim(e);last=e.clientX}
-el.onlostpointercapture=()=>down=false
+el.addEventListener("click",enableAudio);el.onlostpointercapture=()=>down=false
 function move(m,to,speed,dt){
 let p=m.position,d=dist(p,to)
 if(d<.015)return 0
