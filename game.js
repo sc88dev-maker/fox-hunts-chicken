@@ -297,54 +297,39 @@ records=[...records,score].sort((a,b)=>b-a).slice(0,4)
 try{localStorage.chase4=JSON.stringify(records)}catch{}
 $('ranks').innerHTML='本機排行榜'+records.map((v,i)=>'<div>第 '+(i+1)+' 名 <b>'+v+' 隻</b></div>').join('')
 tone(165)}}
-// Original toy-block chase music. A local PCM loop played as normal media,
-// so mobile Safari can unlock it through a tap without any external assets.
-function createMusic(){
- const rate=22050,beat=60/126,bars=8,beats=bars*4,seconds=beats*beat
- const pcm=new Float32Array(Math.round(seconds*rate))
- const chords=[[60,64,67],[57,60,64],[65,69,72],[67,71,74],[60,64,67],[57,60,64],[65,69,72],[67,71,74]]
- const melody=[[76,79,81,79,76,74,72,-1],[72,76,79,76,74,72,69,-1],[77,81,84,81,79,77,76,-1],[74,77,79,83,81,79,74,-1],[76,79,84,79,76,74,72,-1],[72,76,81,79,76,72,69,-1],[77,81,84,86,84,81,77,-1],[79,83,86,83,79,77,74,-1]]
- function note(midi,at,len,amp,kind){
-  if(midi<0)return
-  const hz=440*Math.pow(2,(midi-69)/12),start=Math.round(at*beat*rate),count=Math.round(len*beat*rate),tau=2*Math.PI
-  for(let j=0;j<count;j++){
-   let t=j/rate,p=t*hz*tau,env=Math.min(1,j/(rate*.009))*Math.min(1,(count-j)/(rate*.06))*Math.exp(-t*(kind===0?6.8:kind===1?4.4:9))
-   let v=kind===0?Math.sin(p)+.31*Math.sin(p*2)+.09*Math.sin(p*3):kind===1?Math.sin(p)+.18*Math.sin(p*2):.7*Math.sin(p)+.17*Math.sin(p*3)
-   pcm[(start+j)%pcm.length]+=amp*env*v
-  }
- }
- for(let i=0;i<bars;i++){
-  let base=i*4,ch=chords[i]
-  for(let j=0;j<8;j++)note(melody[i][j],base+j*.5,.46,.078,0)
-  for(let j=0;j<4;j++)note(ch[j%2?2:0]-12,base+j,.81,.058,1)
-  for(let j=0;j<4;j++)for(let k=0;k<3;k++)note(ch[k],base+j+.5,.32,.012,2)
- }
- const data=new ArrayBuffer(44+pcm.length*2),dv=new DataView(data)
- const str=(off,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(off+i,s.charCodeAt(i))}
- str(0,'RIFF');dv.setUint32(4,data.byteLength-8,true);str(8,'WAVE');str(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,rate,true);dv.setUint32(28,rate*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);str(36,'data');dv.setUint32(40,pcm.length*2,true)
- for(let i=0;i<pcm.length;i++)dv.setInt16(44+i*2,Math.round(clamp(pcm[i],-1,1)*32767),true)
- const a=new Audio(URL.createObjectURL(new Blob([data],{type:'audio/wav'})))
- a.loop=true;a.preload='auto';a.playsInline=true;a.setAttribute('playsinline','')
- return a
-}
-let music,mediaAttempt=0
+// Use an ordinary, preloaded audio element and static AAC/MP3 files.
+const music=$('bgmusic')
+let mediaAttempt=0,mediaPending=false,mediaError=false,mediaPlaying=false
 function soundStatus(){
- const button=$('sound'),playing=!!music&&!music.paused&&!muted
- button.textContent=muted?'×':'♫'
+ const button=$('sound'),playing=mediaPlaying&&!music.paused&&!muted
+ button.textContent=muted?'×':playing?'♫':'♪'
  button.setAttribute('aria-pressed',String(playing))
  const label=muted?'開啟音樂與音效':playing?'關閉音樂與音效':'點擊開啟音樂與音效'
  button.setAttribute('aria-label',label);button.title=label
+ $('audioNotice').hidden=!mediaError||muted
 }
+music.addEventListener('playing',()=>{if(muted||document.hidden){music.pause();return}mediaPlaying=true;mediaError=false;mediaPending=false;soundStatus()})
+music.addEventListener('pause',()=>{mediaPlaying=false;soundStatus()})
+music.addEventListener('error',()=>{mediaError=true;mediaPending=false;mediaPlaying=false;soundStatus()})
 function enableAudio(){
  if(muted||document.hidden)return
- // Call play and resume directly inside the gesture, before any await.
- try{
-  music??=createMusic()
-  if(music.paused){
-   const attempt=++mediaAttempt
-   Promise.resolve(music.play()).then(()=>{if(attempt===mediaAttempt){if(muted||document.hidden)music.pause();soundStatus()}}).catch(()=>{if(attempt===mediaAttempt)soundStatus()})
-  }
- }catch{}
+ // iOS: request the playback session before directly invoking play() in a click.
+ try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+ if(music.paused&&!mediaPending){
+  const attempt=++mediaAttempt
+  mediaPending=true;mediaError=false
+  try{
+   Promise.resolve(music.play()).then(()=>{
+    if(attempt!==mediaAttempt)return
+    mediaPending=false
+    if(muted||document.hidden){music.pause();return}
+    mediaPlaying=!music.paused;mediaError=music.paused;soundStatus()
+   }).catch(()=>{
+    if(attempt!==mediaAttempt)return
+    mediaPending=false;mediaPlaying=false;mediaError=true;soundStatus()
+   })
+  }catch{mediaPending=false;mediaError=true;soundStatus()}
+ }
  try{
   const AudioCtor=window.AudioContext||window.webkitAudioContext
   if(AudioCtor){ctx??=new AudioCtor();if(ctx.state!=='running')Promise.resolve(ctx.resume()).catch(()=>{})}
@@ -352,15 +337,14 @@ function enableAudio(){
  soundStatus()
 }
 function silenceAudio(){
- mediaAttempt++
- if(music)music.pause()
+ mediaAttempt++;mediaPending=false;mediaPlaying=false;mediaError=false
+ music.pause()
  try{if(ctx&&ctx.state==='running')Promise.resolve(ctx.suspend()).catch(()=>{})}catch{}
  soundStatus()
 }
-
 soundStatus()
 $('sound').onclick=()=>{
- if(!muted&&music&&!music.paused){muted=true;silenceAudio()}
+ if(!muted&&(mediaPlaying||mediaPending)){muted=true;silenceAudio()}
  else{muted=false;enableAudio();tone(660)}
 }
 $('pause').onclick=()=>menu('pause','暫停中')
@@ -382,7 +366,7 @@ let d=Math.hypot((v.x+1)*innerWidth/2-e.clientX,(1-v.y)*innerHeight/2-e.clientY)
 if(d<nearest){nearest=d;follow=m}}
 ray.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},c);ray.ray.intersectPlane(ground,goal)
 goal.set(clamp(goal.x,-X,X),0,clamp(goal.z,-Z,Z))}
-el.onpointerdown=e=>{enableAudio();el.setPointerCapture(e.pointerId);down=true;last=e.clientX;aim(e)}
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);down=true;last=e.clientX;aim(e)}
 el.onpointermove=e=>{if(!down)return;if(state==='home')rot+=(e.clientX-last)*.013;else aim(e);last=e.clientX}
 el.addEventListener("click",enableAudio);el.onlostpointercapture=()=>down=false
 function move(m,to,speed,dt){

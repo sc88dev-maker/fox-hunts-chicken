@@ -17,4 +17,9 @@ body{height:100dvh;margin:0;overflow:hidden;background:linear-gradient(#56c9ff,#
 <div class="tip"><b>誘敵技巧</b><br>等農夫追近，在蛋前突然轉彎！他可能來不及轉向而踩破蛋。趁他滑倒，快去抓雞！</div>
 <footer><button id="back">返回</button><button id="ready">▶　開始遊戲</button></footer>
 </article></dialog>
-<script type=module src="./game.js"></script></html>
+<audio id="bgmusic" preload="auto" loop playsinline webkit-playsinline>
+<source src="./fox-theme.m4a" type="audio/mp4">
+<source src="./fox-theme.mp3" type="audio/mpeg">
+</audio>
+<div id="audioNotice" hidden role="status" style="position:fixed;right:4%;top:calc(4% + 58px);max-width:240px;z-index:5;background:#fffef4;border:2px solid #122f52;border-radius:12px;padding:8px 12px;font-size:13px;">音樂未開始，請再點一次 ♪，或在 Safari 開啟。</div>
+<script type=module src="./game.js?v=23-ios"></script></html>
