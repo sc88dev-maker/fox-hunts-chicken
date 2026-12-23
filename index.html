@@ -1,19 +1,22 @@
 <!doctype html><html lang="zh-Hant"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>小狐狸抓雞</title>
 <style>
 body{height:100dvh;margin:0;overflow:hidden;background:linear-gradient(#56c9ff,#cefbff 65%,#fff);color:#112e50;font: bold 16px system-ui;user-select:none;touch-action:none}canvas{display:block;cursor:crosshair}section,header,nav{position:absolute;z-index:2;text-align:center}section{left:26%;top:48%;transform:translate(-50%,-50%);white-space:nowrap}h1{font-size:min(7vw,12vh);line-height:1;margin:20px 0 32px;letter-spacing:.015em;transform:rotate(-5deg);color:white;-webkit-text-stroke:.115em #122f52;paint-order:stroke;text-shadow:0 .095em #122f52,0 .15em #30779a}strong{display:block;font-size:1.29em;color:#ffcf34}small{letter-spacing:4px;font-weight:1000}button,header,aside{border:3px solid #122f52;background:white;color:inherit;border-radius:50px;box-shadow:0 4px #122f52;font:bold 18px system-ui;padding:10px 18px;cursor:pointer}button:active{transform:translateY(3px);box-shadow:none}#go{background:#ff6335;color:white;padding:12px 40px;font-size:22px;text-shadow:0 2px #b43616}nav{right:4%;top:4%;display:flex;gap:10px}nav button{width:48px;height:48px;padding:0}header,aside{left:50%;transform:translateX(-50%);top:4%;white-space:nowrap}aside{position:absolute;top:auto;bottom:5%;pointer-events:none;font-size:14px}b{color:#e54818} [hidden]{display:none}p{font-size:clamp(13px,1.5vw,18px)}@media(max-aspect-ratio: 1/1){section{left:50%;top:5%;transform:translateX(-50%)}h1{font-size:min(11vw,6vh);margin:10px 0 16px}strong{display:inline;font-size:1em}header{left:4%;transform:none}#go{font-size:18px;padding:9px 30px}small{font-size:10px}nav{top:2%}nav button{width:42px;height:42px}p{margin:10px}}@media(max-width:360px){header{font-size:14px;padding:10px}}@media(max-height:500px){h1{margin:10px 0 15px}#go{padding:6px 24px}p{margin:8px}aside{bottom:2%}}
-</style><link rel=stylesheet href="./ui.css">
+</style><link rel=stylesheet href="./ui.css?v=24-gold">
 <nav><button id=sound aria-label="音效">♫</button><button id=pause hidden aria-label="暫停">Ⅱ</button></nav>
 <header hidden id=hud>◷ <b id=time>45</b> 秒　｜　捕獲 <b id=num>0</b></header>
+<div id="power" hidden aria-label="雙倍速度增益"><span class="bolt">⚡</span><span>2× 移動增速</span><b><span id="boostTime">4</span> 秒</b><span class="powerTrack"><span id="boostFill"></span></span></div>
+<div id="goldAlert" hidden>✦ 金雞出現了！</div>
 <section id=menu><small>FOX & CHICKEN</small><h1 id=title>小狐狸<strong>抓雞</strong></h1><p id=info>45 秒抓白雞，躲開農夫和雞蛋！</p><div id=ranks hidden></div><button id=go>▶　玩法與開始</button></section>
-<aside id=hint hidden>點白雞追捕，拖曳避開農夫和蛋</aside>
+<aside id=hint hidden>點雞追捕，拖曳避開農夫和蛋</aside>
 <dialog id="rules" aria-labelledby="ruleTitle">
 <article>
 <small>FOX & CHICKEN</small>
 <h2 id="ruleTitle">怎麼抓雞？</h2>
-<p>你有 <b>45 秒</b>！點白雞自動追捕，或按住畫面拖曳移動。每抓一隻得 1 分，剩 2 隻就補回 7 隻。</p>
+<p>你有 <b>45 秒</b>！點雞自動追捕，或按住畫面拖曳移動。每抓一隻白雞得 1 分，剩 2 隻就補回 7 隻。</p>
 <p>農夫一抓到你，遊戲立刻結束。本機只保留最高的 4 筆成績。</p>
 <div class="times"><div>小狐狸踩蛋<strong>滑倒 2 秒</strong></div><div>農夫踩蛋<strong>滑倒 1 秒</strong></div></div>
 <p>蛋一踩破，別處就會補上一顆，場上始終有 5 顆蛋。</p>
+<div class="goldRule"><b>⚡ 金雞加速</b>　開局 5 秒後隨機出現，每次一隻。抓到金雞可獲得 4 秒雙倍移動速度。</div>
 <div class="tip"><b>誘敵技巧</b><br>等農夫追近，在蛋前突然轉彎！他可能來不及轉向而踩破蛋。趁他滑倒，快去抓雞！</div>
 <footer><button id="back">返回</button><button id="ready">▶　開始遊戲</button></footer>
 </article></dialog>
@@ -22,4 +25,4 @@ body{height:100dvh;margin:0;overflow:hidden;background:linear-gradient(#56c9ff,#
 <source src="./fox-theme.mp3" type="audio/mpeg">
 </audio>
 <div id="audioNotice" hidden role="status" style="position:fixed;right:4%;top:calc(4% + 58px);max-width:240px;z-index:5;background:#fffef4;border:2px solid #122f52;border-radius:12px;padding:8px 12px;font-size:13px;">音樂未開始，請再點一次 ♪，或在 Safari 開啟。</div>
-<script type=module src="./game.js?v=23-ios"></script></html>
+<script type=module src="./game.js?v=24-gold"></script></html>

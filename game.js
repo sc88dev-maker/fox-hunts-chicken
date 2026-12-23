@@ -176,13 +176,23 @@ mesh(face,new T.LatheGeometry([[0,1.11],[1.22,1.11],[1.24,1.19],[.87,1.38],[.68,
 cyl(face,0x8a4924,0,1.46,0,.867,.136,.91)
 ball(face,TAN,-.54,1.45,.726,.126)
 const flock=Array.from({length:7},()=>{let m=bird.clone();s.add(m);m.scale.setScalar(.84);return m})
+// Golden chicken: a single rigid, moulded gold figure with crest, wings,
+ // curled tail and cylindrical stud base; no separate painted eyes or comb.
+const golden=bird.clone()
+s.add(golden);golden.scale.setScalar(.84)
+const goldMaterial=new T.MeshPhongMaterial({color:0xe8b64b,shininess:100,specular:0xffe5a5})
+golden.traverse(m=>{if(m.isMesh){if(m.material.color.getHex()===K)m.visible=false;else m.material=goldMaterial}})
+golden.visible=false
 let eggs=Array.from({length:5},()=>{
 let e=group(s)
 mesh(e,new T.LatheGeometry([[0,0],[.27,.034],[.405,.18],[.455,.44],[.408,.71],[.29,.96],[.16,1.09],[0,1.13]].map(p=>new T.Vector2(...p)),24),0xffeac5,0,0,0)
 cyl(e,0xff9e27,0,.041,0,.58,.045);return e})
 function marker(color,size){let m=mesh(s,new T.RingGeometry(size-.1,size,40),color,0,.06,0);m.rotation.x=-PI/2;m.castShadow=false;return m}
 let mark=marker(Y,1.3),danger=marker(R,1.32),aimRing=marker(0x156d94,.82)
-let state='home',score=0,left=45,slip=0,phase=0,pace=0,muted=false,ctx,rot=0,down=false,last,follow=null,goal=new T.Vector3(),X=10,Z=7,records=[]
+const goldRing=marker(0xffb300,1.06),boostRing=marker(0xffd13b,1.62)
+goldRing.visible=boostRing.visible=false
+let boost=0,nextGoldAt=Infinity
+let state='home' ,score=0,left=45,slip=0,phase=0,pace=0,muted=false,ctx,rot=0,down=false,last,follow=null,goal=new T.Vector3(),X=10,Z=7,records=[]
 try{records=JSON.parse(localStorage.chase4||'[]').filter(Number.isInteger).slice(0,4)}catch{}
 function fit(){
 let a=innerWidth/innerHeight,portrait=a<=1,play=state!=='home'
@@ -194,17 +204,49 @@ Object.assign(c,{left:-h*a/2,right:h*a/2,top:h/2,bottom:-h/2});c.updateProjectio
 stand.visible=bird.visible=!play;board.visible=play&&X>7;if(play)narrow.visible=X<7;farmer.visible=danger.visible=mark.visible=play
 if(!play){
 fox.position.set(-.6,0,0);bird.position.set(1.89,0,.65);bird.rotation.y=-.87;stand.rotation.y=-.16
-for(let obj of [...flock,...eggs,aimRing])obj.visible=false}}
+for(let obj of [...flock,...eggs,aimRing,golden,goldRing,boostRing])obj.visible=false}}
 window.onresize=fit;fit()
 let narrow=group(s);plate(narrow,16,34,0x80cba4,.51);narrow.visible=false
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 function place(m,x,z){m.visible=true;m.position.set(x,0,z);m.turn=0;m.dir=Math.random()*PI*2}
+function scheduleGold(age){
+ // First appearance is uniformly random between the fifth second and the end.
+ // Following captures, choose a later time; there is only one golden figure.
+ const earliest=age===0?5:age+.75
+ nextGoldAt=earliest<45?earliest+Math.random()*(age===0?45-earliest:Math.min(8,45-earliest)):Infinity
+}
+function spawnGold(age){
+ if(golden.visible||age<nextGoldAt||age>=45)return
+ let best=-1,point
+ for(let j=0;j<80;j++){
+  const q={x:(Math.random()*2-1)*(X-.5),z:(Math.random()*2-1)*(Z-.5)}
+  const gap=Math.min(dist(q,fox.position)/3.8,dist(q,farmer.position)/3.8,
+   ...[...flock,...eggs,golden].filter(m=>m.visible).map(m=>dist(q,m.position)/2.2))
+  if(gap>best){best=gap;point=q}
+  if(gap>=1)break
+ }
+ place(golden,point.x,point.z);nextGoldAt=Infinity
+ goldRing.visible=true;goldRing.position.set(point.x,.065,point.z)
+ tone(880)
+}
+function captureGold(age){
+ if(!golden.visible)return
+ golden.visible=false;goldRing.visible=false
+ if(follow===golden){follow=null;goal.copy(fox.position)}
+ boost=4;scheduleGold(age);tone(1047)
+}
+function powerStatus(){
+ const active=state==='play'&&boost>0
+ ui('power',active);ui('goldAlert',state==='play'&&golden.visible&&!active)
+ if(active){$('boostTime').textContent=Math.ceil(boost);$('boostFill').style.transform='scaleX('+boost/4+')'}
+ boostRing.visible=active
+}
 function refill(){
 for(let m of flock)if(!m.visible){
 let best=-1,bx,bz
 for(let j=0;j<36;j++){
 let p={x:(Math.random()*2-1)*X,z:(Math.random()*2-1)*Z}
-let gap=Math.min(dist(p,fox.position)*.58,...[farmer,...flock,...eggs].filter(k=>k.visible).map(k=>dist(p,k.position)))
+let gap=Math.min(dist(p,fox.position)*.58,...[farmer,...flock,...eggs,golden].filter(k=>k.visible).map(k=>dist(p,k.position)))
 if(gap>best){best=gap;bx=p.x;bz=p.z}}
 place(m,bx,bz)}}
 let coast=0,farmerSlip=0,trail=[],lastLayout=[]
@@ -215,7 +257,7 @@ function replaceEgg(egg){
   const p={x:(Math.random()*2-1)*(X-.5),z:(Math.random()*2-1)*(Z-.5)}
   const gap=Math.min(dist(p,fox.position)/3,dist(p,farmer.position)/3,
    ...eggs.map(m=>dist(p,m.position)/(m===egg?4:3.2)),
-   ...flock.filter(m=>m.visible).map(m=>dist(p,m.position)/1.8))
+   ...[...flock,golden].filter(m=>m.visible).map(m=>dist(p,m.position)/1.8))
   if(gap>quality){best=p;quality=gap}
   if(gap>=1)break
  }
@@ -279,7 +321,7 @@ function pursue(p,age,dt){
 function start(){
 let vertical=innerWidth<innerHeight
 X=vertical?6.5:10;Z=vertical?15:7
-score=slip=phase=pace=0;left=45;follow=null
+score=slip=phase=pace=boost=0;left=45;follow=null;golden.visible=goldRing.visible=boostRing.visible=false;scheduleGold(0);powerStatus()
 fox.position.set(-X*.54,0,Z*.46);fox.rotation.y=1.94;goal.copy(fox.position)
 farmer.position.set(X*.74,0,-Z*(vertical?.48:.72));farmer.rotation.y=-.93
 f.rotation.set(0,0,0);f.position.set(0,0,0);head.rotation.y=0
@@ -288,7 +330,7 @@ scatterEggs();coast=0;farmerSlip=0;trail=[];farmerBody.rotation.x=0;farmerBody.p
 $('num').textContent=0;$('time').textContent=45
 }
 function menu(mode,reason){
-state=mode;down=false;ui('menu',true);ui('hud',false);ui('pause',false);ui('hint',false);ui('ranks',mode==='end')
+state=mode;powerStatus();down=false;ui('menu',true);ui('hud',false);ui('pause',false);ui('hint',false);ui('ranks',mode==='end')
 $('menu').className=mode;$('title').textContent=reason
 $('info').textContent='本局抓到 '+score+' 隻白雞'
 $('go').textContent=mode==='pause'?'▶　繼續遊戲':'↻　再玩一次'
@@ -355,12 +397,12 @@ $('back').onclick=()=>$('rules').close()
 function begin(){
 enableAudio();tone(550)
 if(state!=='pause')start()
-state='play';previous=performance.now();fit();ui('menu',false);ui('hud',true);ui('pause',true)}
+state='play';powerStatus();previous=performance.now();fit();ui('menu',false);ui('hud',true);ui('pause',true)}
 let ray=new T.Raycaster(),ground=new T.Plane(new T.Vector3(0,1,0),0),el=r.domElement
 function aim(e){
 if(state!=='play')return
 let nearest=Math.max(23,innerHeight*1.03/(2*c.top));follow=null
-for(let m of flock)if(m.visible){
+for(let m of [...flock,golden])if(m.visible){
 let v=m.position.clone();v.y+=.82;v.project(c)
 let d=Math.hypot((v.x+1)*innerWidth/2-e.clientX,(1-v.y)*innerHeight/2-e.clientY)
 if(d<nearest){nearest=d;follow=m}}
@@ -380,7 +422,8 @@ left=Math.max(0,left-dt)
 let p=fox.position,age=45-left
 if(!left)return menu('end','時間到！')
 if(pursue(p,age,dt))return menu('end','被農夫抓到了！')
-for(let m of flock)if(m.visible){
+spawnGold(age)
+for(let m of [...flock,golden])if(m.visible){
 let q=m.position
 if((m.turn-=dt)<=0){
 m.turn=.6+Math.random()*1.25
@@ -396,12 +439,16 @@ if(!slip&&age>1&&!farmerSlip&&!coast&&dist(p,farmer.position)<4.6&&dist(goal,p)>
  const yaw=farmer.rotation.y,bearing=Math.atan2(p.x-farmer.position.x,p.z-farmer.position.z),heading=Math.atan2(goal.x-p.x,goal.z-p.z)
  if(Math.cos(bearing-yaw)>.98&&Math.cos(heading-yaw)<.38)coast=2.7/(2.32+age*.042)
 }
-let step=slip?0:move(fox,goal,7.55,dt)
+// Account for the precise expiry when it falls partway through a physics step.
+let speed=7.55*(1+Math.min(boost,dt)/dt)
+let step=slip?0:move(fox,goal,speed,dt)
+boost=Math.max(0,boost-dt);if(boost<1e-8)boost=0
 phase+=step*2.52
 if(slip>0)slip=Math.max(0,slip-dt)
 else if(step)for(let egg of eggs)if(egg.visible&&dist(p,egg.position)<.92){
 replaceEgg(egg);slip=2;tone(222);break}
 if(!slip){
+if(golden.visible&&dist(p,golden.position)<1.49)captureGold(age)
 for(let m of flock)if(m.visible&&dist(p,m.position)<1.49){
 m.visible=false;score++;tone(570+score%6*75)
 if(m===follow){follow=null;goal.copy(p)}
@@ -412,6 +459,9 @@ let walk=slip?kick*.56:step?Math.sin(phase)*.43:0
 legs[0].rotation.x=walk-.39*fall;legs[1].rotation.x=-walk-.39*fall
 arms[0].rotation.x=-.28-walk*.35-.42*fall;arms[1].rotation.x=walk-.32-.65*fall
 mark.position.set(p.x,.06,p.z);danger.position.set(farmer.position.x,.06,farmer.position.z)
+if(golden.visible)goldRing.position.set(golden.position.x,.067,golden.position.z)
+boostRing.position.set(p.x,.068,p.z)
+boostRing.scale.setScalar(1+.045*Math.sin(age*15))
 aimRing.visible=dist(p,goal)>.5;aimRing.position.set(goal.x,.055,goal.z)
 }
 let previous=0
@@ -421,7 +471,7 @@ let elapsed=Math.max(0,(t-previous)/1000);previous=t
 if(state==='play'){
 while(elapsed>0&&state==='play'){let dt=Math.min(1/60,elapsed);simulate(dt);elapsed-=dt}
 if(state==='play'){
-$('time').textContent=Math.ceil(left);$('num').textContent=score
+$('time').textContent=Math.ceil(left);$('num').textContent=score;powerStatus()
 ui('hint',slip>0||farmerSlip>0||left>41)
 $('hint').textContent=slip?'踩到蛋了！ '+slip.toFixed(1)+' 秒後起身':farmerSlip?'農夫滑倒了！ 快跑！':'點白雞追捕，蛋前急轉甩開農夫'}}
 else if(state==='home'){
