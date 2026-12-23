@@ -210,10 +210,10 @@ let narrow=group(s);plate(narrow,16,34,0x80cba4,.51);narrow.visible=false
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 function place(m,x,z){m.visible=true;m.position.set(x,0,z);m.turn=0;m.dir=Math.random()*PI*2}
 function scheduleGold(age){
- // First appearance is uniformly random between the fifth second and the end.
+ // First appearance is guaranteed within the first 5–10 seconds of active play.
  // Following captures, choose a later time; there is only one golden figure.
  const earliest=age===0?5:age+.75
- nextGoldAt=earliest<45?earliest+Math.random()*(age===0?45-earliest:Math.min(8,45-earliest)):Infinity
+ nextGoldAt=earliest<45?earliest+Math.random()*(age===0?5:Math.min(8,45-earliest)):Infinity
 }
 function spawnGold(age){
  if(golden.visible||age<nextGoldAt||age>=45)return
