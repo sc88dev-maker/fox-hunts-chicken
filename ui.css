@@ -29,3 +29,7 @@ footer{margin:18px 0 5px}footer button{font-size:16px;padding:9px 15px}
 .goldRule b{color:#9a6102}
 @media(max-height:510px){article .goldRule{grid-column:1;grid-row:auto;margin:0}article .tip{grid-row:3/6}}
 @media(max-aspect-ratio:1/1){#power,#goldAlert{top:calc(4% + 56px)}}
+
+#menu:is(.end,.pause) #info{white-space:pre-line;line-height:1.65}
+#menu #ranks{box-sizing:content-box;width:204px;max-width:calc(100vw - 100px)}
+@media(max-width:400px){#menu:is(.end,.pause){padding-left:20px;padding-right:20px}}

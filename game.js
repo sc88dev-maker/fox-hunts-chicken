@@ -192,7 +192,7 @@ let mark=marker(Y,1.3),danger=marker(R,1.32),aimRing=marker(0x156d94,.82)
 const goldRing=marker(0xffb300,1.06),boostRing=marker(0xffd13b,1.62)
 goldRing.visible=boostRing.visible=false
 let boost=0,nextGoldAt=Infinity
-let state='home' ,score=0,left=45,slip=0,phase=0,pace=0,muted=false,ctx,rot=0,down=false,last,follow=null,goal=new T.Vector3(),X=10,Z=7,records=[]
+let state='home' ,score=0,goldScore=0,left=45,slip=0,phase=0,pace=0,muted=false,ctx,rot=0,down=false,last,follow=null,goal=new T.Vector3(),X=10,Z=7,records=[]
 try{records=JSON.parse(localStorage.chase4||'[]').filter(Number.isInteger).slice(0,4)}catch{}
 function fit(){
 let a=innerWidth/innerHeight,portrait=a<=1,play=state!=='home'
@@ -233,7 +233,7 @@ function captureGold(age){
  if(!golden.visible)return
  golden.visible=false;goldRing.visible=false
  if(follow===golden){follow=null;goal.copy(fox.position)}
- boost=4;scheduleGold(age);tone(1047)
+ goldScore++;boost=4;scheduleGold(age);tone(1047)
 }
 function powerStatus(){
  const active=state==='play'&&boost>0
@@ -321,7 +321,7 @@ function pursue(p,age,dt){
 function start(){
 let vertical=innerWidth<innerHeight
 X=vertical?6.5:10;Z=vertical?15:7
-score=slip=phase=pace=boost=0;left=45;follow=null;golden.visible=goldRing.visible=boostRing.visible=false;scheduleGold(0);powerStatus()
+score=goldScore=slip=phase=pace=boost=0;left=45;follow=null;golden.visible=goldRing.visible=boostRing.visible=false;scheduleGold(0);powerStatus()
 fox.position.set(-X*.54,0,Z*.46);fox.rotation.y=1.94;goal.copy(fox.position)
 farmer.position.set(X*.74,0,-Z*(vertical?.48:.72));farmer.rotation.y=-.93
 f.rotation.set(0,0,0);f.position.set(0,0,0);head.rotation.y=0
@@ -329,15 +329,16 @@ f.rotation.set(0,0,0);f.position.set(0,0,0);head.rotation.y=0
 scatterEggs();coast=0;farmerSlip=0;trail=[];farmerBody.rotation.x=0;farmerBody.position.set(0,0,0)
 $('num').textContent=0;$('time').textContent=45
 }
+function totalScore(){return score+goldScore}
 function menu(mode,reason){
 state=mode;powerStatus();down=false;ui('menu',true);ui('hud',false);ui('pause',false);ui('hint',false);ui('ranks',mode==='end')
 $('menu').className=mode;$('title').textContent=reason
-$('info').textContent='本局抓到 '+score+' 隻白雞'
+$('info').textContent='白雞 '+score+' 隻　｜　金雞 '+goldScore+' 隻\n本局合計 '+totalScore()+' 隻'
 $('go').textContent=mode==='pause'?'▶　繼續遊戲':'↻　再玩一次'
 if(mode==='end'){
-records=[...records,score].sort((a,b)=>b-a).slice(0,4)
+records=[...records,totalScore()].sort((a,b)=>b-a).slice(0,4)
 try{localStorage.chase4=JSON.stringify(records)}catch{}
-$('ranks').innerHTML='本機排行榜'+records.map((v,i)=>'<div>第 '+(i+1)+' 名 <b>'+v+' 隻</b></div>').join('')
+$('ranks').innerHTML='本機排行榜（總捕獲數）'+records.map((v,i)=>'<div>第 '+(i+1)+' 名 <b>'+v+' 隻</b></div>').join('')
 tone(165)}}
 // Use an ordinary, preloaded audio element and static AAC/MP3 files.
 const music=$('bgmusic')
@@ -471,7 +472,7 @@ let elapsed=Math.max(0,(t-previous)/1000);previous=t
 if(state==='play'){
 while(elapsed>0&&state==='play'){let dt=Math.min(1/60,elapsed);simulate(dt);elapsed-=dt}
 if(state==='play'){
-$('time').textContent=Math.ceil(left);$('num').textContent=score;powerStatus()
+$('time').textContent=Math.ceil(left);$('num').textContent=totalScore();powerStatus()
 ui('hint',slip>0||farmerSlip>0||left>41)
 $('hint').textContent=slip?'踩到蛋了！ '+slip.toFixed(1)+' 秒後起身':farmerSlip?'農夫滑倒了！ 快跑！':'點白雞追捕，蛋前急轉甩開農夫'}}
 else if(state==='home'){
